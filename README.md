@@ -2,13 +2,12 @@
 
 Code for
 
-> **Unsupervised Anomaly Detection of Diseases in the Female Pelvis for Real-Time MR Imaging**
-> *Magnetic Resonance in Medicine*, [doi:10.1002/mrm.70698](https://doi.org/10.1002/mrm.70698) · [Article](https://onlinelibrary.wiley.com/doi/abs/10.1002/mrm.70698) · [PDF](https://onlinelibrary.wiley.com/doi/pdf/10.1002/mrm.70698)  
-> Preprint: [arXiv:2602.06179](https://arxiv.org/abs/2602.06179)
+**Unsupervised Anomaly Detection of Diseases in the Female Pelvis for Real-Time MR Imaging**
+*Magnetic Resonance in Medicine*, [doi:10.1002/mrm.70698](https://doi.org/10.1002/mrm.70698) · [Article](https://onlinelibrary.wiley.com/doi/abs/10.1002/mrm.70698) · [PDF](https://onlinelibrary.wiley.com/doi/pdf/10.1002/mrm.70698)  
 
 This repository contains a residual variational autoencoder (ResVAE). It is trained only on **healthy** sagittal T2-weighted pelvic MRI and finds pathology as regions the model cannot reconstruct well. No disease labels are needed for training. The model runs in a single forward pass, fast enough for real-time use at the scanner (≈ 10.8 ms per slice, ≈ 92.6 frames/s on an Apple M3 GPU).
 
-The repository provides the full workflow so you can train and evaluate the method **on your own data**:
+The repository provides the full workflow to train and evaluate on own data:
 - pre-processing
 - data loading and augmentation
 - training
@@ -17,8 +16,6 @@ The repository provides the full workflow so you can train and evaluate the meth
 - threshold calibration
 - evaluation
 - analysis and figure scripts
-
-No trained model weights and no patient data are distributed.
 
 ---
 
@@ -63,7 +60,7 @@ No trained model weights and no patient data are distributed.
 - Crop a 96 × 96 × *n* bounding box around the uterus. The box is placed using a uterus segmentation, and *n* is the number of slices that contain uterine tissue.
 
 **Synthetic data:**
-- An unconditional DDPM, trained on the healthy slices, generates additional healthy images ([arXiv:2508.07903](https://arxiv.org/abs/2508.07903); not part of this repository).
+- An unconditional DDPM, trained on the healthy slices, generates additional healthy images ([arXiv:2508.07903](https://arxiv.org/abs/2508.07903)).
 - Synthetic images with SSIM > 0.35 to their nearest real slice are discarded to avoid memorisation.
 - Synthetic slices are used for training only.
 
@@ -353,14 +350,6 @@ The most relevant keys:
 | `evaluation.calibration_percentile` | 95 | Percentile of healthy scores used as the threshold |
 | `evaluation.labels` | see above | Lesion label values and names |
 
-## Practical notes for your own data
-
-- **Only healthy data for training.** Pathological cases in the training set teach the model to reconstruct pathology. Decide beforehand how to handle borderline findings; for example, isolated Nabothian cysts were considered normal variants in the paper's healthy cohort.
-- **Calibration data must be independent** of the training and validation data.
-- **Post-processing parameters** (percentile, radius) were chosen on annotated pathological cases in the paper. Treat them as tunable, and re-check them on your data.
-- **Other anatomy or contrasts:** the method is not specific to the pelvis. Any 2D slices cropped to 96 × 96 can be used. Adapt the cropping and consider `postprocessing.use_radial_mask=false`.
-- **Memory:** all training slices and their augmented copies are kept in RAM. Roughly 5,000 slices of 96 × 96 need about 200 MB.
-
 ## Repository structure
 
 ```
@@ -386,18 +375,6 @@ UADPelvis/
 │   ├── visualize.py               case figures
 │   └── aggregate_runs.py          mean ± SD over training seeds
 ```
-
-## Training details
-
-The defaults reproduce the training used for the paper:
-
-- **Loss:** L1 reconstruction loss + 0.5 × (1 − SSIM) + β × KL + 0.05 × perceptual loss. The perceptual loss is RadImageNet ResNet-50 layer1/layer2 features, L1 distance, weights 0.3 / 0.15.
-- **SSIM term:** computed with scikit-image. It is part of the reported and validation losses, so it affects early stopping, but it does not produce gradients. `--set loss.ssim_backend=torch` makes it differentiable.
-- **β schedule:** linear increase from 1e-5 by 9e-7 per epoch (reaching 1e-4 at epoch 100). `--set loss.beta_clamp=true` holds it at 1e-4 after epoch 100.
-- **Augmentation (`intensity`):** each training slice receives up to three augmented copies. Each copy independently applies CLAHE with clip limit 0.005 (p = 0.3), CLAHE with clip limit 0.03 (p = 0.1) and log(1 + x) (p = 0.3), and is kept if at least one transform was applied. `flip_clahe` is an alternative: horizontal flip p = 0.9, vertical flip p = 0.7, CLAHE 0.03 p = 0.7.
-- **Data split:** 80:20 by patient, seed 42. A random 25 % of the synthetic files is added to the training set only.
-- **Optimisation:** AdamW (lr 1e-4, weight decay 0.01), gradient-norm clipping at 1.0, batch size 32.
-- **Stopping:** at most 500 epochs, early stopping with patience 20 on the validation loss (training usually stops well before 100 epochs).
 
 ## Citation
 
