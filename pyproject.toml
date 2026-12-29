@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "uadpelvis"
+version = "1.0.0"
+description = "Unsupervised anomaly detection of diseases in the female pelvis for real-time MR imaging (residual VAE)"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+dependencies = [
+    "torch>=2.0",
+    "torchvision>=0.15",
+    "numpy>=1.23",
+    "scipy>=1.9",
+    "scikit-image>=0.20",
+    "scikit-learn>=1.2",
+    "nibabel>=5.0",
+    "SimpleITK>=2.2",
+    "PyYAML>=6.0",
+    "matplotlib>=3.6",
+    "huggingface_hub>=0.20",
+    "tqdm>=4.64",
+]
+
+[project.optional-dependencies]
+tensorboard = ["tensorboard"]
+
+[tool.setuptools]
+packages = ["uadpelvis"]

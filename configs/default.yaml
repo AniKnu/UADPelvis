@@ -1,0 +1,69 @@
+# Default configuration: settings used to train the final ResVAE of
+# "Unsupervised Anomaly Detection of Diseases in the Female Pelvis for Real-Time MR Imaging".
+# Any value can be overridden from the command line, e.g.
+#   python scripts/train.py ... --set train.batch_size=16 loss.ssim_backend=torch
+
+seed: 42
+deterministic: true            # deterministic cuDNN kernels (slower, reproducible)
+
+data:
+  # Regular expression whose first capture group is the patient ID in a filename.
+  # Volumes of the same patient are never split across train/validation and are
+  # aggregated together in the evaluation. Files that do not match the regex are
+  # treated as separate patients. null -> every file is its own patient.
+  # Adapt to your naming, e.g.
+  #   '^(sub-[0-9]+)_'      for  sub-001_scan1.nii.gz, sub-001_scan2.nii.gz
+  #   '^(patient[0-9]+)_'   for  patient07_2024-01-01.nii.gz
+  patient_regex: null
+  val_fraction: 0.2            # 80:20 patient-level train/validation split
+  synthetic_fraction: 0.25     # fraction of the files in --synthetic_dir that is used (training only)
+  skip_empty_slices: false     # true drops all-zero slices
+  augmentation: intensity      # intensity | flip_clahe | none  (see uadpelvis/data.py)
+  augmentation_copies: 3       # up to N augmented copies per training slice
+  num_workers: 4
+
+model:
+  latent_dim: 256
+
+train:
+  batch_size: 32
+  max_epochs: 500              # upper limit; early stopping usually ends training much earlier
+  patience: 20                 # early stopping on the validation loss
+  lr: 1.0e-4                   # AdamW
+  weight_decay: 0.01           # AdamW default
+  grad_clip: 1.0
+  save_samples_every: 5        # write an input/reconstruction/residual grid every N epochs (0 = off)
+
+loss:
+  reconstruction: l1           # l1 (as used for the paper) | mse
+  ssim_weight: 0.5
+  ssim_backend: skimage        # skimage: non-differentiable, as used for the paper | torch: differentiable
+  beta_start: 1.0e-5           # KL weight annealed linearly ...
+  beta_end: 1.0e-4             # ... to this value ...
+  beta_anneal_epochs: 100      # ... over this many epochs
+  beta_clamp: false            # false: beta keeps increasing linearly after beta_anneal_epochs
+  perceptual_weight: 0.05      # weight of the RadImageNet perceptual term (0 disables it)
+  perceptual_layer_weights: [0.3, 0.15]   # ResNet-50 layer1, layer2
+  perceptual_weights_path: null           # local RadImageNet ResNet50.pt; null -> download from Hugging Face
+
+postprocessing:
+  threshold_percentile: 20     # per-slice: residuals below this percentile are set to 0
+  use_radial_mask: true
+  radial_sigma: 30             # r in Eq. (3), in pixels
+  median_size: 5
+  square: true
+
+evaluation:
+  calibration_percentile: 95   # fixed threshold = 95th percentile of healthy anomaly scores
+  region: all                  # all | nonzero  (pixels that count towards the metrics)
+  exclude_other_lesions: true  # pixels of non-target lesions are removed from both classes
+  # Label values in the lesion masks. 1/2 (uterus wall/cavity in UMD) are not lesions.
+  labels:
+    3: Uterine myoma
+    4: Nabothian cyst
+    5: Endometrial cancer
+    6: Endometriosis
+    7: Adenomyosis
+    8: Ovarian cyst
+    9: Bartholin cyst
+    10: Cervical cancer
